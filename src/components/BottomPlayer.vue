@@ -10,6 +10,13 @@ const title = computed(() => player.currentTrack?.title || 'Оберіть пі�
 const canPlay = computed(() => Boolean(player.currentTrack?.url))
 const playLabel = computed(() => (player.isPlaying ? 'Pause' : 'Play'))
 
+const queuePositionLabel = computed(() => {
+  const pos = player.currentPosition
+  const total = player.totalInQueue
+  if (!pos || !total) return ''
+  return `${pos}/${total}`
+})
+
 const seekMax = computed(() => (player.duration > 0 ? player.duration : 0))
 const seekValue = computed(() => Math.min(player.currentTime, seekMax.value || 0))
 
@@ -88,6 +95,7 @@ onBeforeUnmount(() => {
         <div class="player__meta">
           <div class="player__title" :title="title">{{ title }}</div>
           <div class="player__subtitle player__subtitle--muted">{{ canPlay ? 'Ready' : 'Select a track' }}</div>
+          <div v-if="queuePositionLabel" class="player__queuePos">{{ queuePositionLabel }}</div>
         </div>
 
         <button
@@ -328,6 +336,14 @@ onBeforeUnmount(() => {
 
 .player__subtitle--muted {
   color: rgba(255, 255, 255, 0.5);
+}
+
+.player__queuePos {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.5px;
 }
 
 .player__controls {

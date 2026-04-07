@@ -9,7 +9,6 @@ const onlyFavoritesQueue = ref(true)
 
 onMounted(() => {
   player.loadTracks()
-  if (onlyFavoritesQueue.value) player.setQueueMode('favorites')
 })
 
 const favoriteTracks = computed(() => {
@@ -36,6 +35,7 @@ function toggleQueueMode() {
         <button class="fav__toggle" type="button" @click="toggleQueueMode">
           {{ onlyFavoritesQueue ? 'Favorites playlist: ON' : 'Favorites playlist: OFF' }}
         </button>
+        <RouterLink class="fav__link" to="/lyrics">Lyrics</RouterLink>
         <RouterLink class="fav__link" to="/">All tracks</RouterLink>
       </div>
     </header>

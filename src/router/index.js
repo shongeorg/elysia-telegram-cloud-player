@@ -13,6 +13,11 @@ const router = createRouter({
       name: 'favorites',
       component: () => import('../views/FavoritesView.vue'),
     },
+    {
+      path: '/lyrics',
+      name: 'lyrics',
+      component: () => import('../views/LyricsView.vue'),
+    },
   ],
 })
 

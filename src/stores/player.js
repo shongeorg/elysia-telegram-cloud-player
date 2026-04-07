@@ -1,11 +1,15 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { fetchMusicFiles } from '@/api/musicApi'
+import { searchLyrics } from '@/api/lyricsApi'
 
 export const usePlayerStore = defineStore('player', () => {
   const tracks = ref([])
   const loading = ref(false)
   const error = ref(null)
+
+  const lyrics = ref(null) // [{ time, text }] | null
+  const lyricsLoading = ref(false)
 
   const favorites = ref(new Set())
 
@@ -41,6 +45,13 @@ export const usePlayerStore = defineStore('player', () => {
     if (!currentTrackId.value) return -1
     return queueTracks.value.findIndex((t) => t.id === currentTrackId.value)
   })
+
+  const currentPosition = computed(() => {
+    const idx = currentIndex.value
+    return idx >= 0 ? idx + 1 : 0
+  })
+
+  const totalInQueue = computed(() => queueTracks.value.length)
 
   const playableCount = computed(() => queueTracks.value.reduce((acc, t) => acc + (t?.url ? 1 : 0), 0))
   const hasPrev = computed(() => Boolean(currentTrackId.value) && playableCount.value > 0)
@@ -239,6 +250,49 @@ export const usePlayerStore = defineStore('player', () => {
     }
   }
 
+  async function loadLyrics(track) {
+    if (!track || !track.title) {
+      lyrics.value = null
+      return
+    }
+
+    lyricsLoading.value = true
+    lyrics.value = null
+
+    try {
+      // Parse title: "01 Artist - Track.mp3" -> { artist: "Artist", track: "Track" }
+      const cleaned = track.title
+        .replace(/^\d+\s*/, '')        // remove leading number "01 "
+        .replace(/\.\w{2,4}$/, '')     // remove extension ".mp3"
+        .trim()
+
+      let artistName = ''
+      let trackName = cleaned
+
+      if (cleaned.includes(' - ')) {
+        const parts = cleaned.split(' - ')
+        artistName = parts[0].trim()
+        trackName = parts.slice(1).join(' - ').trim()
+      }
+
+      console.log('[lyrics] parsed:', { artistName, trackName, original: track.title })
+
+      let result = await searchLyrics({ trackName, artistName })
+
+      // Fallback: search by track name only
+      if (!result && trackName) {
+        console.log('[lyrics] retry with track name only:', trackName)
+        result = await searchLyrics({ trackName, artistName: '' })
+      }
+
+      lyrics.value = result
+    } catch {
+      lyrics.value = null
+    } finally {
+      lyricsLoading.value = false
+    }
+  }
+
   function selectTrack(id) {
     const nextId = id != null ? String(id) : null
     if (!nextId) return
@@ -262,6 +316,8 @@ export const usePlayerStore = defineStore('player', () => {
     if (!track || !track.url) return
 
     error.value = null
+    loadLyrics(track)
+
     const audioEl = ensureAudioForTrack(track)
     if (!audioEl) return
 
@@ -370,8 +426,12 @@ export const usePlayerStore = defineStore('player', () => {
     duration,
     volume,
     muted,
+    lyrics,
+    lyricsLoading,
     hasPrev,
     hasNext,
+    currentPosition,
+    totalInQueue,
     audio,
     loadTracks,
     setQueueMode,
@@ -386,5 +446,6 @@ export const usePlayerStore = defineStore('player', () => {
     setVolume,
     toggleMuted,
     stopAndCleanupAudio,
+    loadLyrics,
   }
 })

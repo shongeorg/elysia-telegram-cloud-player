@@ -26,6 +26,7 @@ const headerRightLabel = computed(() => {
 
       <div class="home__right">
         <RouterLink class="home__link" to="/favorites">{{ headerRightLabel }}</RouterLink>
+        <RouterLink class="home__link" to="/lyrics">Lyrics</RouterLink>
         <div class="home__pill">Telegram storage</div>
       </div>
     </header>
