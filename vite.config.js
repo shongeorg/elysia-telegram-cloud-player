@@ -12,11 +12,11 @@ export default defineConfig(async ({ command }) => {
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'icon.svg'],
       manifest: {
-        name: 'Player',
+        name: 'Cloud Player',
         short_name: 'Player',
-        description: 'Music player',
-        theme_color: '#141E30',
-        background_color: '#141E30',
+        description: 'Telegram cloud music player',
+        theme_color: '#0d1220',
+        background_color: '#0d1220',
         display: 'standalone',
         start_url: '/',
         icons: [

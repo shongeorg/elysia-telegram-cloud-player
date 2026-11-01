@@ -1,26 +1,38 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import TrackList from '@/components/TrackList.vue'
+import { formatTotalTime } from '@/lib/format'
 import { usePlayerStore } from '@/stores/player'
 
 const player = usePlayerStore()
-const onlyFavoritesQueue = ref(true)
 
 onMounted(() => {
   player.loadTracks()
-  if (onlyFavoritesQueue.value) player.setQueueMode('favorites')
 })
 
-const favoriteTracks = computed(() => {
-  const fav = player.favorites
-  if (!fav || fav.size === 0) return []
-  return player.tracks.filter((t) => fav.has(String(t.id)))
+const favoritesQueueEnabled = computed(() => player.queueMode === 'favorites')
+
+const totalDuration = computed(() =>
+  player.favoriteTracks.reduce((total, track) => total + (track.duration || 0), 0),
+)
+
+const subtitle = computed(() => {
+  if (player.loading) return 'Loading…'
+  const count = player.favoriteTracks.length
+  if (count === 0) return 'Your saved tracks will appear here'
+  const label = count === 1 ? '1 track' : `${count} tracks`
+  return `${label} · ${formatTotalTime(totalDuration.value)}`
 })
 
 function toggleQueueMode() {
-  onlyFavoritesQueue.value = !onlyFavoritesQueue.value
-  player.setQueueMode(onlyFavoritesQueue.value ? 'favorites' : 'all')
+  player.toggleQueueMode()
+}
+
+function clearFavorites() {
+  if (player.favoritesCount === 0) return
+  if (globalThis.confirm && !globalThis.confirm('Remove all tracks from favorites?')) return
+  player.clearFavorites()
 }
 </script>
 
@@ -29,25 +41,47 @@ function toggleQueueMode() {
     <header class="fav__header">
       <div>
         <h1 class="fav__title">Favorites</h1>
-        <p class="fav__subtitle">Your saved tracks.</p>
+        <p class="fav__subtitle">{{ subtitle }}</p>
       </div>
 
       <div class="fav__right">
-        <button class="fav__toggle" type="button" @click="toggleQueueMode">
-          {{ onlyFavoritesQueue ? 'Favorites playlist: ON' : 'Favorites playlist: OFF' }}
+        <button
+          class="fav__toggle"
+          :class="{ 'fav__toggle--on': favoritesQueueEnabled }"
+          type="button"
+          :aria-pressed="favoritesQueueEnabled"
+          @click="toggleQueueMode"
+        >
+          {{ favoritesQueueEnabled ? 'Favorites playlist: ON' : 'Favorites playlist: OFF' }}
         </button>
+        <RouterLink class="fav__link" to="/lyrics">Lyrics</RouterLink>
         <RouterLink class="fav__link" to="/">All tracks</RouterLink>
       </div>
     </header>
 
-    <div v-if="player.loading" class="fav__state">Loading...</div>
-    <div v-else-if="player.error" class="fav__state fav__state--error">{{ player.error }}</div>
-    <TrackList
-      v-else
-      :tracks="favoriteTracks"
-      empty-text="No favorites yet. Tap the heart on any track."
-      queue-mode-on-play="favorites"
-    />
+    <div v-if="player.loading" class="fav__state">Loading…</div>
+
+    <div v-else-if="player.loadError" class="fav__state fav__state--error">
+      <span>{{ player.loadError }}</span>
+      <button class="fav__retry" type="button" @click="player.loadTracks(true)">Retry</button>
+    </div>
+
+    <template v-else>
+      <TrackList
+        :tracks="player.favoriteTracks"
+        empty-text="No favorites yet. Tap the heart on any track."
+        queue-mode-on-play="favorites"
+      />
+
+      <button
+        v-if="player.favoritesCount > 0"
+        class="fav__clear"
+        type="button"
+        @click="clearFavorites"
+      >
+        Clear favorites
+      </button>
+    </template>
   </section>
 </template>
 
@@ -80,8 +114,8 @@ function toggleQueueMode() {
   bottom: -12px;
   background: linear-gradient(
     180deg,
-    rgba(20, 30, 48, 0.78),
-    rgba(20, 30, 48, 0.56) 68%,
+    rgba(20, 30, 48, 0.82),
+    rgba(20, 30, 48, 0.58) 68%,
     rgba(20, 30, 48, 0)
   );
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -91,7 +125,7 @@ function toggleQueueMode() {
 }
 
 .fav__title {
-  font-size: 22px;
+  font-size: 24px;
   margin: 0 0 6px;
   letter-spacing: 0.2px;
 }
@@ -127,6 +161,12 @@ function toggleQueueMode() {
   background: rgba(255, 255, 255, 0.08);
 }
 
+.fav__toggle--on {
+  border-color: rgba(124, 92, 255, 0.6);
+  background: rgba(124, 92, 255, 0.18);
+  color: #fff;
+}
+
 .fav__link {
   padding: 8px 10px;
   border-radius: 999px;
@@ -149,12 +189,42 @@ function toggleQueueMode() {
 }
 
 .fav__state--error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   color: var(--danger);
+}
+
+.fav__retry,
+.fav__clear {
+  appearance: none;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.fav__clear {
+  margin-top: 14px;
+  color: #ffb3c1;
+  border-color: rgba(255, 92, 122, 0.3);
+  background: rgba(255, 92, 122, 0.08);
+}
+
+.fav__clear:hover {
+  background: rgba(255, 92, 122, 0.14);
 }
 
 @media (min-width: 920px) {
   .fav {
     padding: 8px 4px 12px;
+  }
+
+  .fav__title {
+    font-size: 26px;
   }
 }
 </style>

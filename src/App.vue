@@ -1,6 +1,42 @@
 <script setup>
+import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { RouterView } from 'vue-router'
 import BottomPlayer from '@/components/BottomPlayer.vue'
+import { readShareValue } from '@/lib/share'
+import { usePlayerStore } from '@/stores/player'
+
+const player = usePlayerStore()
+let appliedShareValue = null
+
+async function applyShareLink() {
+  const value = readShareValue(globalThis.location.hash, globalThis.location.search)
+  if (!value || value === appliedShareValue) return
+  if (player.tracks.length === 0) return
+
+  appliedShareValue = value
+  await player.playSharedTrack(value)
+}
+
+function onHashChange() {
+  void applyShareLink()
+}
+
+onMounted(() => {
+  void player.loadTracks()
+  void applyShareLink()
+  globalThis.addEventListener('hashchange', onHashChange)
+})
+
+onBeforeUnmount(() => {
+  globalThis.removeEventListener('hashchange', onHashChange)
+})
+
+watch(
+  () => player.tracks.length,
+  () => {
+    void applyShareLink()
+  },
+)
 </script>
 
 <template>
@@ -17,7 +53,7 @@ import BottomPlayer from '@/components/BottomPlayer.vue'
 
 <style>
 :root {
-  --player-mobile-height: 184px;
+  --player-mobile-height: 96px;
   --player-offset: var(--player-mobile-height);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --bg0: #07070b;
@@ -41,12 +77,15 @@ body {
 
 body {
   margin: 0;
-  background: #141e30;
-  background: -webkit-linear-gradient(to right, #243b55, #141e30);
-  background: linear-gradient(to right, #243b55, #141e30);
+  background:
+    radial-gradient(circle at 15% 0%, rgba(124, 92, 255, 0.22), transparent 45%),
+    radial-gradient(circle at 85% 10%, rgba(255, 92, 199, 0.12), transparent 40%),
+    linear-gradient(160deg, #1b2740 0%, #0d1220 55%, #07070b 100%);
+  background-attachment: fixed;
   color: var(--text);
   font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans,
     Helvetica, Arial, 'Apple Color Emoji', 'Segoe UI Emoji';
+  -webkit-font-smoothing: antialiased;
 }
 
 #app {
@@ -58,32 +97,36 @@ body {
 }
 
 .layout__content {
-  padding-bottom: calc(var(--player-offset) + var(--safe-bottom));
+  padding-bottom: calc(var(--player-offset) + var(--safe-bottom) + 8px);
 }
 
 .layout__player {
-  /* mobile: BottomPlayer is fixed itself; keep aside for semantics */
+  position: relative;
+  z-index: 40;
 }
 
 @media (min-width: 920px) {
   .layout {
-    max-width: 1180px;
+    max-width: 1240px;
     margin: 0 auto;
     padding: 22px 18px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 380px;
-    gap: 18px;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: 20px;
     align-items: start;
   }
 
   .layout__content {
     padding-bottom: 0;
+    min-width: 0;
   }
 
   .layout__player {
     position: sticky;
-    top: 18px;
+    top: 22px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    scrollbar-width: thin;
   }
 }
-
 </style>
